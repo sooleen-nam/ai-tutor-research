@@ -1,0 +1,808 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AI 튜터 시장 분석</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@300;400;500;700;900&display=swap');
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  :root {
+    --primary: #2D5BE3;
+    --primary-light: #4F7BFF;
+    --accent: #FF6B35;
+    --accent2: #7B61FF;
+    --dark: #1A1A2E;
+    --text: #F0F4FF;
+    --text-muted: #9AAAC8;
+    --card-bg: rgba(255,255,255,0.06);
+    --card-border: rgba(255,255,255,0.1);
+  }
+
+  body {
+    font-family: 'Noto Sans KR', sans-serif;
+    background: var(--dark);
+    color: var(--text);
+    height: 100vh;
+    overflow: hidden;
+    user-select: none;
+  }
+
+  .slides-container { width: 100%; height: 100vh; position: relative; }
+
+  .slide {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    padding: 52px 72px 100px;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.4s ease, transform 0.4s ease;
+    transform: translateX(40px);
+    overflow-y: auto;
+  }
+  .slide.active { opacity: 1; pointer-events: all; transform: translateX(0); }
+  .slide.prev { opacity: 0; transform: translateX(-40px); }
+
+  /* Nav */
+  .nav {
+    position: fixed; bottom: 28px; left: 50%; transform: translateX(-50%);
+    display: flex; align-items: center; gap: 20px; z-index: 100;
+    background: rgba(255,255,255,0.05); border: 1px solid var(--card-border);
+    padding: 10px 24px; border-radius: 40px; backdrop-filter: blur(12px);
+  }
+  .nav button {
+    background: none; border: none; color: var(--text-muted);
+    cursor: pointer; font-size: 18px; padding: 4px 10px;
+    border-radius: 8px; transition: color 0.2s, background 0.2s;
+  }
+  .nav button:hover { color: var(--text); background: rgba(255,255,255,0.08); }
+  .nav button:disabled { opacity: 0.2; cursor: default; }
+  .nav .slide-counter { font-size: 14px; color: var(--text-muted); min-width: 60px; text-align: center; }
+  .progress-dots { display: flex; gap: 6px; align-items: center; }
+  .dot { width: 6px; height: 6px; border-radius: 50%; background: rgba(255,255,255,0.2); transition: all 0.3s; cursor: pointer; }
+  .dot.active { background: var(--primary-light); width: 18px; border-radius: 3px; }
+
+  /* Common */
+  .slide-tag { font-size: 11px; font-weight: 600; letter-spacing: 2.5px; text-transform: uppercase; color: var(--primary-light); margin-bottom: 6px; opacity: 0.85; }
+  .slide-title { font-size: 40px; font-weight: 900; line-height: 1.2; color: #fff; margin-bottom: 6px; }
+  .slide-subtitle { font-size: 17px; color: var(--text-muted); margin-bottom: 32px; font-weight: 300; }
+
+  .section-header { display: flex; align-items: flex-start; gap: 16px; margin-bottom: 28px; }
+  .section-num {
+    font-size: 13px; font-weight: 700; color: var(--primary-light);
+    background: rgba(45,91,227,0.15); border: 1px solid rgba(45,91,227,0.3);
+    border-radius: 8px; padding: 2px 10px; margin-top: 6px; white-space: nowrap;
+  }
+
+  /* Cards */
+  .cards-grid { display: grid; gap: 14px; }
+  .cards-grid.col2 { grid-template-columns: repeat(2, 1fr); }
+  .cards-grid.col3 { grid-template-columns: repeat(3, 1fr); }
+  .cards-grid.col4 { grid-template-columns: repeat(4, 1fr); }
+
+  .card {
+    background: var(--card-bg); border: 1px solid var(--card-border);
+    border-radius: 16px; padding: 22px; position: relative; overflow: hidden;
+  }
+  .card::before {
+    content: ''; position: absolute; top: 0; left: 0; right: 0; height: 3px;
+    background: linear-gradient(90deg, var(--primary), transparent);
+  }
+  .card.accent::before { background: linear-gradient(90deg, var(--accent), transparent); }
+  .card.accent2::before { background: linear-gradient(90deg, var(--accent2), transparent); }
+  .card.green::before { background: linear-gradient(90deg, #2ECC71, transparent); }
+
+  .card-badge {
+    display: inline-block; font-size: 11px; font-weight: 700; padding: 2px 9px;
+    border-radius: 20px; background: rgba(45,91,227,0.25); color: var(--primary-light);
+    margin-bottom: 8px; border: 1px solid rgba(45,91,227,0.4);
+  }
+  .card-badge.accent { background: rgba(255,107,53,0.2); color: #FF8C5A; border-color: rgba(255,107,53,0.4); }
+  .card-badge.star { background: rgba(255,215,0,0.15); color: #FFD700; border-color: rgba(255,215,0,0.35); }
+  .card-badge.v { background: rgba(123,97,255,0.2); color: #A38FFF; border-color: rgba(123,97,255,0.4); }
+
+  .card-title { font-size: 20px; font-weight: 800; color: #fff; margin-bottom: 10px; }
+  .card-body { font-size: 14px; color: var(--text-muted); line-height: 1.75; }
+
+  /* Reference tags */
+  .ref-wrap { margin-top: 12px; display: flex; flex-wrap: wrap; gap: 5px; }
+  .ref-tag {
+    font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 5px;
+    background: rgba(255,255,255,0.08); color: var(--text-muted); border: 1px solid rgba(255,255,255,0.1);
+  }
+  .ref-tag.ko { background: rgba(45,91,227,0.15); color: #7FA8FF; border-color: rgba(45,91,227,0.25); }
+
+  /* Summary box */
+  .summary-box {
+    background: linear-gradient(135deg, rgba(255,107,53,0.18), rgba(255,165,0,0.1));
+    border: 1px solid rgba(255,107,53,0.45);
+    border-radius: 14px; padding: 20px 28px; margin-top: 14px;
+  }
+  .summary-box .s-label {
+    font-size: 11px; font-weight: 700; letter-spacing: 2px;
+    color: #FF8C5A; margin-bottom: 8px;
+  }
+  .summary-box .s-text { font-size: 17px; font-weight: 700; color: #fff; line-height: 1.7; }
+  .summary-box .s-text span { color: #FFB07A; }
+
+  /* Highlight box (blue) */
+  .highlight-box {
+    background: linear-gradient(135deg, rgba(45,91,227,0.15), rgba(123,97,255,0.1));
+    border: 1px solid rgba(79,123,255,0.35); border-radius: 16px; padding: 26px 32px;
+  }
+
+  /* Table */
+  .styled-table { width: 100%; border-collapse: collapse; font-size: 15px; }
+  .styled-table th {
+    background: rgba(45,91,227,0.2); color: var(--primary-light); font-weight: 700;
+    padding: 13px 18px; text-align: left; font-size: 13px; letter-spacing: 0.3px;
+  }
+  .styled-table th:first-child { border-radius: 10px 0 0 10px; }
+  .styled-table th:last-child { border-radius: 0 10px 10px 0; }
+  .styled-table td { padding: 12px 18px; border-bottom: 1px solid var(--card-border); color: var(--text-muted); }
+  .styled-table tr:last-child td { border-bottom: none; }
+  .styled-table tr:hover td { background: rgba(255,255,255,0.03); color: var(--text); }
+  .styled-table td:first-child { color: var(--text); font-weight: 600; }
+
+  /* List */
+  .bullet-list { list-style: none; display: flex; flex-direction: column; gap: 10px; }
+  .bullet-list li { display: flex; align-items: flex-start; gap: 10px; font-size: 16px; color: var(--text-muted); line-height: 1.6; }
+  .bullet-list li::before { content: '▸'; color: var(--primary-light); flex-shrink: 0; margin-top: 1px; }
+
+  /* Num badge */
+  .num-badge {
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 30px; height: 30px; border-radius: 50%;
+    background: linear-gradient(135deg, var(--primary), var(--accent2));
+    font-size: 13px; font-weight: 700; color: #fff; flex-shrink: 0;
+  }
+
+  /* Insight quote */
+  .insight-quote {
+    font-size: 19px; font-weight: 500; line-height: 2; color: #fff;
+    position: relative; padding-left: 20px;
+  }
+  .insight-quote::before {
+    content: ''; position: absolute; left: 0; top: 4px; bottom: 4px; width: 3px;
+    background: linear-gradient(180deg, var(--primary-light), var(--accent2)); border-radius: 2px;
+  }
+
+  /* Chips */
+  .chip { display: inline-flex; align-items: center; font-size: 13px; font-weight: 500; padding: 4px 12px; border-radius: 20px; background: rgba(79,123,255,0.15); color: var(--primary-light); border: 1px solid rgba(79,123,255,0.3); }
+  .chip.red { background: rgba(255,80,80,0.12); color: #FF7070; border-color: rgba(255,80,80,0.3); }
+  .chip.green { background: rgba(46,204,113,0.12); color: #4BD882; border-color: rgba(46,204,113,0.3); }
+  .chip.yellow { background: rgba(255,215,0,0.12); color: #FFD700; border-color: rgba(255,215,0,0.3); }
+
+  /* Trend */
+  .trend-items { display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px; }
+  .trend-item { background: var(--card-bg); border: 1px solid var(--card-border); border-radius: 14px; padding: 20px 14px; text-align: center; }
+  .trend-item .t-num { font-size: 24px; font-weight: 900; background: linear-gradient(135deg, var(--primary-light), var(--accent2)); -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text; margin-bottom: 10px; }
+  .trend-item .t-title { font-size: 17px; font-weight: 800; color: #fff; margin-bottom: 10px; }
+  .trend-item .t-desc { font-size: 13px; color: var(--text-muted); line-height: 1.75; }
+
+  /* Opp */
+  .opp-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px; }
+  .opp-item { background: var(--card-bg); border: 1px solid var(--card-border); border-radius: 14px; padding: 20px 16px; }
+  .opp-item .o-title { font-size: 18px; font-weight: 800; color: #fff; margin-bottom: 10px; }
+  .opp-item .o-gap { font-size: 13px; color: var(--text-muted); line-height: 1.75; }
+  .opp-item .o-arrow { margin-top: 12px; font-size: 12px; font-weight: 700; color: var(--primary-light); background: rgba(45,91,227,0.15); border-radius: 6px; padding: 4px 10px; display: inline-block; }
+
+  /* Final */
+  #slide-final { background: radial-gradient(ellipse at 50% 40%, rgba(123,97,255,0.2) 0%, transparent 65%), var(--dark); justify-content: center; align-items: center; text-align: center; }
+  #slide-final .f-label { font-size: 11px; letter-spacing: 3px; font-weight: 700; color: var(--accent2); margin-bottom: 20px; }
+  #slide-final .f-title { font-size: 26px; font-weight: 900; color: #fff; margin-bottom: 28px; }
+  #slide-final .f-quote { font-size: 22px; line-height: 2.1; color: var(--text-muted); max-width: 760px; margin: 0 auto 36px; font-weight: 300; }
+  #slide-final .f-quote strong { color: #fff; font-weight: 700; }
+  #slide-final .f-highlight { font-size: 28px; font-weight: 900; background: linear-gradient(135deg, var(--primary-light), var(--accent2)); -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text; line-height: 1.8; }
+
+  /* Page num */
+  .page-num { position: fixed; top: 22px; right: 32px; font-size: 13px; color: var(--text-muted); letter-spacing: 1px; }
+
+  /* Cover */
+  #slide-0 {
+    background: radial-gradient(ellipse at 25% 55%, rgba(45,91,227,0.28) 0%, transparent 55%),
+                radial-gradient(ellipse at 75% 20%, rgba(123,97,255,0.2) 0%, transparent 50%), var(--dark);
+    justify-content: center; align-items: flex-start;
+  }
+  #slide-0 .kicker { font-size: 11px; letter-spacing: 3px; font-weight: 700; color: var(--primary-light); opacity: 0.9; margin-bottom: 14px; }
+  #slide-0 .main-title { font-size: 54px; font-weight: 900; line-height: 1.15; color: #fff; margin-bottom: 10px; }
+  #slide-0 .main-title .sub { font-size: 26px; font-weight: 400; color: var(--text-muted); display: block; margin-top: 4px; }
+  #slide-0 .desc { font-size: 17px; color: var(--text-muted); font-weight: 300; line-height: 1.85; margin-bottom: 40px; max-width: 520px; }
+  #slide-0 .meta-row { display: flex; gap: 24px; align-items: center; }
+  #slide-0 .meta-item { font-size: 13px; color: var(--text-muted); }
+  #slide-0 .meta-item strong { color: var(--text); display: block; font-size: 15px; }
+  #slide-0 .deco-area { position: absolute; right: 72px; top: 50%; transform: translateY(-50%); }
+</style>
+</head>
+<body>
+
+<div class="page-num" id="pageNum">01 / 09</div>
+
+<div class="slides-container">
+
+  <!-- ══ SLIDE 0: Cover ══ -->
+  <div class="slide active" id="slide-0">
+    <div style="max-width:540px;">
+      <div class="kicker">MARKET RESEARCH · 2026</div>
+      <div class="main-title">
+        AI 튜터 시장 분석
+        <span class="sub">(아동용 디지털 드로잉 튜터)</span>
+      </div>
+      <div class="desc">
+        현재 AI 튜터의 4가지 유형 분류, 핵심 정의,<br>
+        2026 트렌드, 시장 기회 리서치 요약
+      </div>
+      <div class="meta-row">
+        <div class="meta-item"><strong>2026</strong>기준</div>
+        <div style="width:1px;height:30px;background:var(--card-border);"></div>
+        <div class="meta-item"><strong>7</strong>개 섹션</div>
+        <div style="width:1px;height:30px;background:var(--card-border);"></div>
+        <div class="meta-item"><strong>아동 대상</strong>B2C / B2B2C</div>
+      </div>
+    </div>
+
+    <!-- AI Tutor Illustration (SVG) -->
+    <div class="deco-area">
+      <svg width="320" height="320" viewBox="0 0 320 320" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <!-- Glow circle -->
+        <circle cx="160" cy="160" r="148" fill="url(#bgGrad)" opacity="0.18"/>
+        <circle cx="160" cy="160" r="148" stroke="url(#strokeGrad)" stroke-width="1" opacity="0.3"/>
+
+        <!-- Tablet device -->
+        <rect x="72" y="76" width="176" height="140" rx="14" fill="#1E2A4A" stroke="#3D5AF1" stroke-width="1.5"/>
+        <rect x="82" y="86" width="156" height="120" rx="8" fill="#0D1425"/>
+
+        <!-- Canvas content (drawing lines) -->
+        <path d="M100 176 Q118 148 136 162 Q154 176 172 150 Q190 124 208 138" stroke="#4F7BFF" stroke-width="2.5" stroke-linecap="round" fill="none" opacity="0.9"/>
+        <circle cx="136" cy="162" r="3.5" fill="#4F7BFF" opacity="0.7"/>
+        <circle cx="172" cy="150" r="3.5" fill="#7B61FF" opacity="0.7"/>
+
+        <!-- AI sparkle nodes on canvas -->
+        <circle cx="118" cy="145" r="5" fill="#4F7BFF" opacity="0.5"/>
+        <circle cx="190" cy="130" r="4" fill="#7B61FF" opacity="0.5"/>
+        <line x1="118" y1="145" x2="136" y2="162" stroke="#4F7BFF" stroke-width="1" opacity="0.4" stroke-dasharray="3 2"/>
+        <line x1="190" y1="130" x2="172" y2="150" stroke="#7B61FF" stroke-width="1" opacity="0.4" stroke-dasharray="3 2"/>
+
+        <!-- Feedback bubble -->
+        <rect x="82" y="90" width="100" height="34" rx="6" fill="#2D5BE3" opacity="0.85"/>
+        <text x="92" y="102" font-size="8" fill="#A8C4FF" font-family="sans-serif" font-weight="600">AI 피드백</text>
+        <text x="92" y="116" font-size="9" fill="#fff" font-family="sans-serif">"선을 조금 더 부드럽게!"</text>
+
+        <!-- Stylus / pen -->
+        <line x1="218" y1="94" x2="200" y2="140" stroke="#9AAAC8" stroke-width="2.5" stroke-linecap="round"/>
+        <circle cx="200" cy="140" r="3" fill="#4F7BFF"/>
+        <rect x="214" y="88" width="8" height="14" rx="2" fill="#E0E6FF" transform="rotate(-25 214 88)"/>
+
+        <!-- Home button -->
+        <circle cx="160" cy="228" r="8" stroke="#3D5AF1" stroke-width="1.5" fill="none"/>
+
+        <!-- Floating AI nodes (outside tablet) -->
+        <circle cx="58" cy="110" r="10" fill="#2D5BE3" opacity="0.7"/>
+        <text x="58" y="114" font-size="9" fill="#fff" text-anchor="middle" font-family="sans-serif" font-weight="700">AI</text>
+        <line x1="68" y1="110" x2="82" y2="118" stroke="#4F7BFF" stroke-width="1.2" opacity="0.5" stroke-dasharray="3 2"/>
+
+        <circle cx="266" cy="130" r="9" fill="#7B61FF" opacity="0.7"/>
+        <text x="266" y="134" font-size="7.5" fill="#fff" text-anchor="middle" font-family="sans-serif">분석</text>
+        <line x1="257" y1="133" x2="248" y2="148" stroke="#7B61FF" stroke-width="1.2" opacity="0.5" stroke-dasharray="3 2"/>
+
+        <circle cx="52" cy="196" r="9" fill="#FF6B35" opacity="0.6"/>
+        <text x="52" y="200" font-size="7" fill="#fff" text-anchor="middle" font-family="sans-serif">성장</text>
+        <line x1="61" y1="196" x2="82" y2="190" stroke="#FF6B35" stroke-width="1.2" opacity="0.5" stroke-dasharray="3 2"/>
+
+        <circle cx="268" cy="196" r="9" fill="#2ECC71" opacity="0.6"/>
+        <text x="268" y="200" font-size="7" fill="#fff" text-anchor="middle" font-family="sans-serif">코치</text>
+        <line x1="259" y1="196" x2="248" y2="192" stroke="#2ECC71" stroke-width="1.2" opacity="0.5" stroke-dasharray="3 2"/>
+
+        <!-- Sparkles -->
+        <text x="242" y="82" font-size="14" fill="#FFD700" opacity="0.7" font-family="sans-serif">+</text>
+        <text x="74" y="245" font-size="11" fill="#4F7BFF" opacity="0.5" font-family="sans-serif">+</text>
+        <text x="255" y="248" font-size="10" fill="#7B61FF" opacity="0.5" font-family="sans-serif">+</text>
+
+        <!-- Label -->
+        <text x="160" y="278" font-size="11" fill="#4F7BFF" text-anchor="middle" font-family="sans-serif" font-weight="600" opacity="0.8">AI Drawing Tutor</text>
+
+        <defs>
+          <radialGradient id="bgGrad" cx="50%" cy="50%" r="50%">
+            <stop offset="0%" stop-color="#2D5BE3"/>
+            <stop offset="100%" stop-color="#7B61FF"/>
+          </radialGradient>
+          <linearGradient id="strokeGrad" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stop-color="#4F7BFF"/>
+            <stop offset="100%" stop-color="#7B61FF"/>
+          </linearGradient>
+        </defs>
+      </svg>
+    </div>
+  </div>
+
+  <!-- ══ SLIDE 1: 시장 유형 분류 ══ -->
+  <div class="slide" id="slide-1">
+    <div class="section-header">
+      <div class="section-num">01</div>
+      <div>
+        <div class="slide-tag">Market Classification</div>
+        <div class="slide-title">AI 시장 유형 분류</div>
+        <div class="slide-subtitle">현재 시장의 대부분은 "AI 튜터"가 아닌 AI 기능이 포함된 창작 도구에 가까움</div>
+      </div>
+    </div>
+
+    <div class="cards-grid col4" style="flex:1;">
+      <div class="card">
+        <div class="card-badge">① Tutorial AI</div>
+        <div class="card-title">단계형 학습 AI</div>
+        <div class="card-body">
+          따라 그리기, 단계별 가이드 제공<br>
+          선 → 형태 → 채색 → 완성<br><br>
+          <span style="color:#FF8C5A;">✗ 개인 수준 분석 없음<br>✗ 피드백/대화 부족</span>
+        </div>
+        <div class="ref-wrap">
+          <span style="font-size:10px;color:var(--text-muted);width:100%;margin-bottom:2px;">대표 레퍼런스</span>
+          <span class="ref-tag">Art Hub for Kids</span>
+          <span class="ref-tag">SketchBook</span>
+          <span class="ref-tag ko">클래스101</span>
+          <span class="ref-tag ko">그림쟁이</span>
+        </div>
+      </div>
+      <div class="card accent">
+        <div class="card-badge accent">② Generative AI</div>
+        <div class="card-title">생성/보조형 AI</div>
+        <div class="card-body">
+          텍스트 → 그림 / 아이디어 → 이미지 생성<br>
+          밑그림 생성, 스타일 변환<br><br>
+          <span style="color:#FF8C5A;">✗ 아이 직접 그리기 약화<br>✗ 학습/성장 구조 없음</span>
+        </div>
+        <div class="ref-wrap">
+          <span style="font-size:10px;color:var(--text-muted);width:100%;margin-bottom:2px;">대표 레퍼런스</span>
+          <span class="ref-tag">Adobe Firefly</span>
+          <span class="ref-tag">Canva AI</span>
+          <span class="ref-tag ko">뤼튼(Wrtn)</span>
+          <span class="ref-tag ko">네이버 AI 그림</span>
+        </div>
+      </div>
+      <div class="card accent2">
+        <div class="card-badge v">③ Transformation AI</div>
+        <div class="card-title">결과 변환형 AI</div>
+        <div class="card-body">
+          아이 그림 자동 보정/애니메이션화<br>
+          색칠, 스타일화, 움직이기<br><br>
+          <span style="color:#FF8C5A;">✗ 학습 없음<br>✗ 과정 피드백 없음</span>
+        </div>
+        <div class="ref-wrap">
+          <span style="font-size:10px;color:var(--text-muted);width:100%;margin-bottom:2px;">대표 레퍼런스</span>
+          <span class="ref-tag">Prisma</span>
+          <span class="ref-tag">Lensa AI</span>
+          <span class="ref-tag ko">스노우(Snow)</span>
+          <span class="ref-tag ko">ToonMe KR</span>
+        </div>
+      </div>
+      <div class="card" style="border-color:rgba(255,215,0,0.35);background:rgba(255,215,0,0.04);">
+        <div class="card-badge star">④ Emerging Tutor</div>
+        <div class="card-title" style="color:#FFD700;">초기 AI 튜터형</div>
+        <div class="card-body">
+          피드백 + 다음 행동 제안<br>
+          간단한 칭찬/코멘트<br><br>
+          <span style="color:#FFD700;">✓ 일부 서비스에서 등장 중</span><br>
+          <span style="color:#FF8C5A;">✗ 깊은 분석 부족</span>
+        </div>
+        <div class="ref-wrap">
+          <span style="font-size:10px;color:var(--text-muted);width:100%;margin-bottom:2px;">대표 레퍼런스</span>
+          <span class="ref-tag">Khan Academy Khanmigo</span>
+          <span class="ref-tag">Seesaw</span>
+          <span class="ref-tag ko">매쓰플랫</span>
+          <span class="ref-tag ko">클래스팅 AI</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="summary-box">
+      <div class="s-label">KEY TAKEAWAY</div>
+      <div class="s-text">
+        <span>"그리게 해주는 AI"</span>는 이미 포화 상태 &nbsp;—&nbsp;
+        <span>"아이의 성장을 지도하는 AI 튜터"</span>는 시장에 존재하지 않는다.
+      </div>
+    </div>
+  </div>
+
+  <!-- ══ SLIDE 2: AI 튜터 정의 ══ -->
+  <div class="slide" id="slide-2">
+    <div class="section-header">
+      <div class="section-num">02</div>
+      <div>
+        <div class="slide-tag">Definition</div>
+        <div class="slide-title">AI 드로잉 튜터 정의</div>
+        <div class="slide-subtitle">AI 중심으로 재정의한 표준 정의 및 핵심 구성요소</div>
+      </div>
+    </div>
+
+    <div class="highlight-box" style="margin-bottom:22px;">
+      <div style="font-size:13px;color:var(--text-muted);margin-bottom:10px;font-weight:600;letter-spacing:1px;">DEFINITION</div>
+      <div class="insight-quote">
+        아동용 AI 디지털 드로잉 튜터는 아이의 그림 과정과 결과를 <strong style="color:#fff;">실시간으로 분석</strong>하고,
+        수준과 의도에 맞는 <strong style="color:#fff;">피드백과 다음 행동을 자동으로 제안</strong>하며,
+        반복 학습을 통해 표현 능력의 <strong style="color:#fff;">성장을 유도하는 자율형 학습 시스템</strong>이다.
+      </div>
+    </div>
+
+    <div class="cards-grid col4" style="margin-bottom:20px;">
+      <div class="card">
+        <div class="card-title" style="font-size:18px;">분석</div>
+        <div class="card-body" style="font-size:13px;">색, 선, 구도, 대상, 표현 방식 자동 분석</div>
+      </div>
+      <div class="card accent">
+        <div class="card-title" style="font-size:18px;">피드백</div>
+        <div class="card-body" style="font-size:13px;">즉각적이고 이해 가능한 언어로 안내</div>
+      </div>
+      <div class="card accent2">
+        <div class="card-title" style="font-size:18px;">행동 제안</div>
+        <div class="card-body" style="font-size:13px;">"다음엔 이렇게 해보자" 구체적 가이드</div>
+      </div>
+      <div class="card green">
+        <div class="card-title" style="font-size:18px;">성장 추적</div>
+        <div class="card-body" style="font-size:13px;">이전 그림과 비교 → 변화 시각화</div>
+      </div>
+    </div>
+
+    <table class="styled-table">
+      <thead>
+        <tr><th>구분</th><th>기존 AI</th><th>AI 드로잉 튜터</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>역할</td><td>생성 / 변환</td><td style="color:#4BD882;font-weight:600;">학습 지도</td></tr>
+        <tr><td>기준</td><td>결과 중심</td><td style="color:#4BD882;font-weight:600;">과정 중심</td></tr>
+        <tr><td>피드백</td><td>없음 / 단순</td><td style="color:#4BD882;font-weight:600;">구체적</td></tr>
+        <tr><td>지속성</td><td>1회성</td><td style="color:#4BD882;font-weight:600;">누적 성장</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <!-- ══ SLIDE 3: 트렌드 ══ -->
+  <div class="slide" id="slide-3">
+    <div class="section-header">
+      <div class="section-num">03</div>
+      <div>
+        <div class="slide-tag">Trend · 2026</div>
+        <div class="slide-title">AI Tutor 주요 트렌드</div>
+        <div class="slide-subtitle">2026년 기준 AI 교육 시장을 움직이는 5가지 핵심 방향</div>
+      </div>
+    </div>
+
+    <div class="trend-items" style="flex:1;">
+      <div class="trend-item">
+        <div class="t-num">01</div>
+        <div class="t-title">정답 알려주기 → 스스로 찾게 돕기</div>
+        <div class="t-desc">답을 바로 주지 않고, 아이가 다음 단계를 스스로 발견하도록 유도하는 방식으로 변화 중</div>
+      </div>
+      <div class="trend-item">
+        <div class="t-num">02</div>
+        <div class="t-title">모두 같은 수업 → 아이별 맞춤 학습</div>
+        <div class="t-desc">아이의 수준·관심사·학습 속도에 따라 난이도와 피드백이 다르게 제공됨</div>
+      </div>
+      <div class="trend-item">
+        <div class="t-num">03</div>
+        <div class="t-title">글 입력 → 그림·음성·터치</div>
+        <div class="t-desc">어린 아이는 텍스트 입력이 어렵기 때문에, 그리거나 버튼을 누르거나 말로 AI와 상호작용</div>
+      </div>
+      <div class="trend-item">
+        <div class="t-num">04</div>
+        <div class="t-title">다 그린 후 평가 → 그리는 중에 도움</div>
+        <div class="t-desc">완성 후 결과를 평가하던 방식에서, 그리는 과정 중 실시간으로 피드백을 주는 방식으로 전환</div>
+      </div>
+      <div class="trend-item">
+        <div class="t-num">05</div>
+        <div class="t-title">기술 습득 → 감정·사고력 함께 성장</div>
+        <div class="t-desc">그리는 기술뿐 아니라 자기 생각과 감정을 표현하고, 창의력과 자존감이 함께 자라도록 설계</div>
+      </div>
+    </div>
+
+    <div class="summary-box" style="margin-top:20px;">
+      <div class="s-label">DIRECTION</div>
+      <div class="s-text">
+        AI 튜터는 '결과를 만들어주는 도구'에서 벗어나<br>
+        아이의 생각과 표현 과정에 <span>함께하는 코치</span>로 진화하고 있다.
+      </div>
+    </div>
+  </div>
+
+  <!-- ══ SLIDE 4: 시장 기회 ══ -->
+  <div class="slide" id="slide-4">
+    <div class="section-header">
+      <div class="section-num">04</div>
+      <div>
+        <div class="slide-tag">Market Opportunity</div>
+        <div class="slide-title">시장 기회 5가지</div>
+        <div class="slide-subtitle">현재 시장이 채우지 못하고 있는 핵심 공백 영역</div>
+      </div>
+    </div>
+
+    <div class="opp-grid" style="flex:1;">
+      <div class="opp-item">
+        <div class="o-title">가르치는 AI가 없다</div>
+        <div class="o-gap">그림을 만들거나 꾸며주는 AI는 많지만, 아이에게 그리는 방법을 직접 가르쳐주는 AI는 시장에 없다</div>
+        <div class="o-arrow">→ 코치형 AI</div>
+      </div>
+      <div class="opp-item">
+        <div class="o-title">아이가 혼자 쓸 수 없다</div>
+        <div class="o-gap">기존 AI는 글을 읽고 직접 입력해야 해서 어린 아이들이 혼자 사용하기 어렵다. 그림·버튼·음성 중심의 직관적 UI가 필요하다</div>
+        <div class="o-arrow">→ 저연령 맞춤 UX</div>
+      </div>
+      <div class="opp-item">
+        <div class="o-title">칭찬만 있고 방향이 없다</div>
+        <div class="o-gap">잘 그렸다는 칭찬은 있지만, 왜 잘 그렸는지·다음엔 무엇을 고쳐야 하는지 알려주는 AI가 없다</div>
+        <div class="o-arrow">→ 행동 가능한 피드백</div>
+      </div>
+      <div class="opp-item">
+        <div class="o-title">학교·학원에서 쓸 수 없다</div>
+        <div class="o-gap">대부분 개인용 앱이라 교사가 반 전체를 관리하거나 학생의 성장을 기록하고 확인하는 기능이 없다</div>
+        <div class="o-arrow">→ B2B2C 교육기관</div>
+      </div>
+      <div class="opp-item">
+        <div class="o-title">감정 표현 서비스가 없다</div>
+        <div class="o-gap">기존 서비스는 '예쁜 결과물' 만들기에 집중한다. 아이가 자기 감정이나 이야기를 그림으로 표현하도록 돕는 AI가 없다</div>
+        <div class="o-arrow">→ 표현·감정 확장</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══ SLIDE 5: 시장 공백 ══ -->
+  <div class="slide" id="slide-5">
+    <div class="section-header">
+      <div class="section-num">05</div>
+      <div>
+        <div class="slide-tag">Market Gap</div>
+        <div class="slide-title">핵심 시장 공백 5가지</div>
+        <div class="slide-subtitle">우리가 해결해야 할 구체적인 문제 영역</div>
+      </div>
+    </div>
+
+    <div style="display:flex;flex-direction:column;gap:12px;flex:1;">
+      <div style="display:flex;align-items:center;gap:16px;background:var(--card-bg);border:1px solid var(--card-border);border-radius:14px;padding:18px 24px;">
+        <div class="num-badge">1</div>
+        <div style="flex:1;">
+          <div style="font-size:17px;font-weight:800;color:#fff;margin-bottom:4px;">과정 기반 튜터 없음</div>
+          <div style="font-size:14px;color:var(--text-muted);">"어떻게 그렸는지"를 보는 AI가 없음 → 결과만 평가, 과정 분석 전무</div>
+        </div>
+        <span class="chip red">HIGH PRIORITY</span>
+      </div>
+      <div style="display:flex;align-items:center;gap:16px;background:var(--card-bg);border:1px solid var(--card-border);border-radius:14px;padding:18px 24px;">
+        <div class="num-badge">2</div>
+        <div style="flex:1;">
+          <div style="font-size:17px;font-weight:800;color:#fff;margin-bottom:4px;">행동 제안 부족</div>
+          <div style="font-size:14px;color:var(--text-muted);">"다음에 뭘 하면 되는지"가 없음 → 아이가 스스로 성장할 다음 단계 제시 불가</div>
+        </div>
+        <span class="chip red">HIGH PRIORITY</span>
+      </div>
+      <div style="display:flex;align-items:center;gap:16px;background:var(--card-bg);border:1px solid var(--card-border);border-radius:14px;padding:18px 24px;">
+        <div class="num-badge">3</div>
+        <div style="flex:1;">
+          <div style="font-size:17px;font-weight:800;color:#fff;margin-bottom:4px;">저연령 UX 부족</div>
+          <div style="font-size:14px;color:var(--text-muted);">아이 혼자 쓰기 어려운 인터페이스 → 선택형 UI, 음성, 그림 중심 경험 필요</div>
+        </div>
+        <span class="chip yellow">MEDIUM</span>
+      </div>
+      <div style="display:flex;align-items:center;gap:16px;background:var(--card-bg);border:1px solid var(--card-border);border-radius:14px;padding:18px 24px;">
+        <div class="num-badge">4</div>
+        <div style="flex:1;">
+          <div style="font-size:17px;font-weight:800;color:#fff;margin-bottom:4px;">성장 기록 부재</div>
+          <div style="font-size:14px;color:var(--text-muted);">누적 변화 확인 불가 → 아이와 부모 모두 성장 과정을 시각적으로 확인할 수 없음</div>
+        </div>
+        <span class="chip yellow">MEDIUM</span>
+      </div>
+      <div style="display:flex;align-items:center;gap:16px;background:var(--card-bg);border:1px solid var(--card-border);border-radius:14px;padding:18px 24px;">
+        <div class="num-badge">5</div>
+        <div style="flex:1;">
+          <div style="font-size:17px;font-weight:800;color:#fff;margin-bottom:4px;">안전 설계 미흡</div>
+          <div style="font-size:14px;color:var(--text-muted);">아동용 기준 부족 → 개인정보, 콘텐츠 안전, 연령 적합 UX에 대한 설계 없음</div>
+        </div>
+        <span class="chip green">FOUNDATION</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══ SLIDE 6: 최종 정의 ══ -->
+  <div class="slide" id="slide-6">
+    <div class="section-header">
+      <div class="section-num">06</div>
+      <div>
+        <div class="slide-tag">Core Definition</div>
+        <div class="slide-title">최종 한 줄 정의</div>
+        <div class="slide-subtitle">보고용 핵심 문장 — AI 드로잉 튜터가 무엇인지 한 줄로</div>
+      </div>
+    </div>
+
+    <div class="highlight-box" style="margin-bottom:24px;padding:36px 40px;">
+      <div style="font-size:13px;color:var(--text-muted);margin-bottom:14px;font-weight:600;letter-spacing:1px;">DEFINITION</div>
+      <div class="insight-quote" style="font-size:20px;line-height:2.1;">
+        AI 디지털 드로잉 튜터는 아이의 그림을 <strong style="color:#fff;">만들어주는 도구가 아니라</strong>,<br>
+        아이가 <strong style="color:var(--primary-light);">스스로 그리고 표현하며 성장하도록</strong><br>
+        분석·피드백·행동 제안을 제공하는 <strong style="color:var(--accent2);">학습 코치형 AI</strong>이다.
+      </div>
+    </div>
+
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:auto;">
+      <div style="background:rgba(255,80,80,0.06);border:1px solid rgba(255,80,80,0.2);border-radius:14px;padding:22px 28px;">
+        <div style="font-size:12px;font-weight:700;letter-spacing:1.5px;color:#FF7070;margin-bottom:12px;">기존 AI</div>
+        <div style="display:flex;flex-direction:column;gap:8px;">
+          <div style="font-size:14px;color:var(--text-muted);padding-left:12px;border-left:2px solid rgba(255,80,80,0.4);">그림을 대신 만들어주거나 변환해주는 역할</div>
+          <div style="font-size:14px;color:var(--text-muted);padding-left:12px;border-left:2px solid rgba(255,80,80,0.4);">결과물 중심 — 과정은 관여하지 않음</div>
+          <div style="font-size:14px;color:var(--text-muted);padding-left:12px;border-left:2px solid rgba(255,80,80,0.4);">1회성 사용, 성장 추적 없음</div>
+        </div>
+      </div>
+      <div style="background:rgba(46,204,113,0.06);border:1px solid rgba(46,204,113,0.25);border-radius:14px;padding:22px 28px;">
+        <div style="font-size:12px;font-weight:700;letter-spacing:1.5px;color:#4BD882;margin-bottom:12px;">AI 드로잉 튜터</div>
+        <div style="display:flex;flex-direction:column;gap:8px;">
+          <div style="font-size:14px;color:var(--text-muted);padding-left:12px;border-left:2px solid rgba(46,204,113,0.4);">그리는 과정을 분석하고 실시간으로 피드백</div>
+          <div style="font-size:14px;color:var(--text-muted);padding-left:12px;border-left:2px solid rgba(46,204,113,0.4);">다음에 무엇을 해야 할지 구체적으로 제안</div>
+          <div style="font-size:14px;color:var(--text-muted);padding-left:12px;border-left:2px solid rgba(46,204,113,0.4);">아이의 성장을 누적 기록하고 변화를 보여줌</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══ SLIDE 7: 포지셔닝 맵 ══ -->
+  <div class="slide" id="slide-7">
+    <div class="section-header">
+      <div class="section-num">07</div>
+      <div>
+        <div class="slide-tag">Positioning</div>
+        <div class="slide-title">AI 유형별 포지셔닝 맵</div>
+        <div class="slide-subtitle">4가지 AI 유형의 역할과 한계 — 우리가 들어가야 할 위치</div>
+      </div>
+    </div>
+
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:20px;flex:1;">
+      <div style="display:flex;flex-direction:column;gap:11px;">
+        <div style="font-size:12px;font-weight:700;color:var(--text-muted);letter-spacing:1px;margin-bottom:2px;">현재 시장</div>
+        <div style="background:var(--card-bg);border:1px solid var(--card-border);border-radius:12px;padding:15px 20px;display:flex;align-items:center;gap:12px;">
+          <div style="flex:1;">
+            <div style="font-size:16px;font-weight:800;color:#fff;">단계형 학습 AI</div>
+            <div style="font-size:13px;color:var(--text-muted);">따라 그리기 중심 → 개인화 없음</div>
+          </div>
+          <span class="chip">다수</span>
+        </div>
+        <div style="background:var(--card-bg);border:1px solid var(--card-border);border-radius:12px;padding:15px 20px;display:flex;align-items:center;gap:12px;">
+          <div style="flex:1;">
+            <div style="font-size:16px;font-weight:800;color:#fff;">생성/보조형 AI</div>
+            <div style="font-size:13px;color:var(--text-muted);">아이디어 시각화 → 학습 구조 없음</div>
+          </div>
+          <span class="chip">다수</span>
+        </div>
+        <div style="background:var(--card-bg);border:1px solid var(--card-border);border-radius:12px;padding:15px 20px;display:flex;align-items:center;gap:12px;">
+          <div style="flex:1;">
+            <div style="font-size:16px;font-weight:800;color:#fff;">결과 변환형 AI</div>
+            <div style="font-size:13px;color:var(--text-muted);">결과 강화 중심 → 과정 없음</div>
+          </div>
+          <span class="chip">일부</span>
+        </div>
+        <div style="background:rgba(255,215,0,0.05);border:1px solid rgba(255,215,0,0.25);border-radius:12px;padding:15px 20px;display:flex;align-items:center;gap:12px;">
+          <div style="flex:1;">
+            <div style="font-size:16px;font-weight:800;color:#FFD700;">초기 AI 튜터형</div>
+            <div style="font-size:13px;color:var(--text-muted);">부분적 피드백 → 깊이 부족</div>
+          </div>
+          <span class="chip yellow">극소수</span>
+        </div>
+      </div>
+
+      <div style="display:flex;flex-direction:column;gap:16px;">
+        <div style="font-size:12px;font-weight:700;color:var(--text-muted);letter-spacing:1px;margin-bottom:2px;">우리가 들어가야 할 위치</div>
+        <div style="background:linear-gradient(135deg,rgba(45,91,227,0.15),rgba(123,97,255,0.1));border:1px solid rgba(79,123,255,0.35);border-radius:16px;padding:28px;flex:1;display:flex;flex-direction:column;justify-content:center;">
+          <div style="font-size:20px;font-weight:900;color:#fff;text-align:center;margin-bottom:18px;">완전한 AI 튜터형</div>
+          <ul class="bullet-list">
+            <li><span style="color:#fff;">그리는 과정 실시간 분석</span></li>
+            <li><span style="color:#fff;">즉각적이고 구체적인 피드백</span></li>
+            <li><span style="color:#fff;">다음 행동 명확히 제안</span></li>
+            <li><span style="color:#fff;">누적 성장 기록 및 시각화</span></li>
+            <li><span style="color:#fff;">저연령 맞춤 UX (음성/선택형)</span></li>
+          </ul>
+          <div style="margin-top:18px;text-align:center;">
+            <span class="chip green">시장 공백 → 기회</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══ SLIDE 8: Final Insight ══ -->
+  <div class="slide" id="slide-final">
+    <div class="f-label">KEY INSIGHT</div>
+    <div class="f-title">핵심 인사이트</div>
+
+    <div style="background:var(--card-bg);border:1px solid var(--card-border);border-radius:20px;padding:40px 56px;margin-bottom:28px;max-width:800px;">
+      <div class="f-quote">
+        지금 시장은<br>
+        그림을 <strong>'잘 만들어주는 AI'</strong>는 많고,<br>
+        아이를 <strong>'성장시키는 AI 튜터'</strong>는 없다.
+      </div>
+    </div>
+
+    <div class="f-highlight">"지금이 들어갈 타이밍"</div>
+
+    <div style="margin-top:28px;display:flex;gap:14px;justify-content:center;">
+      <div style="background:var(--card-bg);border:1px solid var(--card-border);border-radius:12px;padding:16px 28px;text-align:center;">
+        <div style="font-size:13px;color:var(--text-muted);margin-bottom:6px;">시장 선점 가능성</div>
+        <div style="font-size:26px;font-weight:900;color:#4BD882;">HIGH</div>
+      </div>
+      <div style="background:var(--card-bg);border:1px solid var(--card-border);border-radius:12px;padding:16px 28px;text-align:center;">
+        <div style="font-size:13px;color:var(--text-muted);margin-bottom:6px;">경쟁 포화도</div>
+        <div style="font-size:26px;font-weight:900;color:#4BD882;">LOW</div>
+      </div>
+      <div style="background:var(--card-bg);border:1px solid var(--card-border);border-radius:12px;padding:16px 28px;text-align:center;">
+        <div style="font-size:13px;color:var(--text-muted);margin-bottom:6px;">핵심 차별화</div>
+        <div style="font-size:20px;font-weight:900;color:#4F7BFF;">과정 기반 튜터</div>
+      </div>
+      <div style="background:var(--card-bg);border:1px solid var(--card-border);border-radius:12px;padding:16px 28px;text-align:center;">
+        <div style="font-size:13px;color:var(--text-muted);margin-bottom:6px;">타겟 포지션</div>
+        <div style="font-size:20px;font-weight:900;color:#A38FFF;">B2C + B2B2C</div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<!-- Navigation -->
+<nav class="nav">
+  <button id="btnPrev" onclick="changeSlide(-1)">&#8592;</button>
+  <div class="progress-dots" id="dots"></div>
+  <span class="slide-counter" id="counter">1 / 9</span>
+  <button id="btnNext" onclick="changeSlide(1)">&#8594;</button>
+</nav>
+
+<script>
+  const slides = document.querySelectorAll('.slide');
+  const totalSlides = slides.length;
+  let current = 0;
+
+  const dotsEl = document.getElementById('dots');
+  const counterEl = document.getElementById('counter');
+  const pageNumEl = document.getElementById('pageNum');
+  const btnPrev = document.getElementById('btnPrev');
+  const btnNext = document.getElementById('btnNext');
+
+  slides.forEach((_, i) => {
+    const dot = document.createElement('div');
+    dot.className = 'dot' + (i === 0 ? ' active' : '');
+    dot.onclick = () => goTo(i);
+    dotsEl.appendChild(dot);
+  });
+
+  function goTo(n) {
+    slides[current].classList.remove('active');
+    slides[current].classList.add('prev');
+    const prev = current;
+    setTimeout(() => slides[prev].classList.remove('prev'), 400);
+    current = n;
+    slides[current].classList.add('active');
+    slides[current].scrollTop = 0;
+    document.querySelectorAll('.dot').forEach((d, i) => d.classList.toggle('active', i === current));
+    counterEl.textContent = `${current + 1} / ${totalSlides}`;
+    pageNumEl.textContent = `${String(current + 1).padStart(2, '0')} / ${String(totalSlides).padStart(2, '0')}`;
+    btnPrev.disabled = current === 0;
+    btnNext.disabled = current === totalSlides - 1;
+  }
+
+  function changeSlide(dir) {
+    const next = current + dir;
+    if (next >= 0 && next < totalSlides) goTo(next);
+  }
+
+  document.addEventListener('keydown', e => {
+    if (e.key === 'ArrowRight' || e.key === 'ArrowDown') changeSlide(1);
+    if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') changeSlide(-1);
+  });
+
+  let touchX = null;
+  document.addEventListener('touchstart', e => { touchX = e.touches[0].clientX; });
+  document.addEventListener('touchend', e => {
+    if (touchX === null) return;
+    const dx = e.changedTouches[0].clientX - touchX;
+    if (Math.abs(dx) > 50) changeSlide(dx < 0 ? 1 : -1);
+    touchX = null;
+  });
+
+  btnPrev.disabled = true;
+</script>
+</body>
+</html>
